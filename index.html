@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片尺寸批量修改工具 - 专业图片处理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/js/splide.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/css/splide.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .gradient-text {
+            background: linear-gradient(45deg, #00d4ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .hover-lift {
+            transition: all 0.3s ease;
+        }
+        
+        .hover-lift:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 212, 255, 0.2);
+        }
+        
+        .upload-zone {
+            border: 2px dashed rgba(0, 212, 255, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .upload-zone.dragover {
+            border-color: #00d4ff;
+            background: rgba(0, 212, 255, 0.1);
+        }
+        
+        .progress-bar {
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            height: 6px;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+        
+        .image-card {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .image-card:hover {
+            transform: scale(1.02);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #00d4ff, #0099cc);
+            border: none;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 212, 255, 0.3);
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        #particles-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.6;
+        }
+        
+        .hero-bg {
+            background-image: url('./resources/hero-bg.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+        
+        .processing-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .fade-in {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.6s ease;
+        }
+    </style>
+</head>
+<body>
+    <!-- 粒子背景画布 -->
+    <canvas id="particles-canvas"></canvas>
+    
+    <!-- 处理中遮罩 -->
+    <div class="processing-overlay" id="processingOverlay">
+        <div class="text-center">
+            <div class="loading-spinner mx-auto mb-4"></div>
+            <p class="text-white text-lg" id="processingText">正在处理图片...</p>
+        </div>
+    </div>
+    
+    <!-- 导航栏 -->
+    <nav class="fixed top-0 w-full z-50 glass-effect">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-r from-blue-400 to-green-400 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-lg">图</span>
+                    </div>
+                    <h1 class="text-xl font-bold text-white">图片尺寸批量修改工具</h1>
+                </div>
+                <div class="hidden md:flex space-x-6">
+                    <a href="#upload" class="text-gray-300 hover:text-white transition-colors">上传图片</a>
+                    <a href="#features" class="text-gray-300 hover:text-white transition-colors">功能说明</a>
+                    <a href="#about" class="text-gray-300 hover:text-white transition-colors">关于工具</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Hero区域 -->
+    <section class="hero-bg min-h-screen flex items-center justify-center relative pt-20">
+        <div class="absolute inset-0 bg-black bg-opacity-40"></div>
+        <div class="container mx-auto px-6 text-center relative z-10">
+            <h1 class="text-5xl md:text-7xl font-bold text-white mb-6 fade-in">
+                专业<span class="gradient-text">图片处理</span>工具
+            </h1>
+            <p class="text-xl md:text-2xl text-gray-200 mb-8 max-w-3xl mx-auto fade-in">
+                批量将图片修改为412x230像素，保持原始比例，智能裁切，最大限度保持图片精度
+            </p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center fade-in">
+                <button onclick="scrollToUpload()" class="btn-primary text-lg px-8 py-4">
+                    开始处理图片
+                </button>
+                <button onclick="showDemo()" class="btn-secondary text-lg px-8 py-4">
+                    查看演示
+                </button>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 上传区域 -->
+    <section id="upload" class="py-20">
+        <div class="container mx-auto px-6">
+            <div class="text-center mb-12 fade-in">
+                <h2 class="text-4xl font-bold text-white mb-4">上传图片</h2>
+                <p class="text-gray-300 text-lg">支持多张图片批量处理，拖拽或点击上传</p>
+            </div>
+            
+            <div class="max-w-4xl mx-auto">
+                <!-- 上传区域 -->
+                <div class="upload-zone rounded-2xl p-12 text-center mb-8 fade-in" id="uploadZone">
+                    <div class="mb-6">
+                        <svg class="w-16 h-16 mx-auto text-blue-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-semibold text-white mb-2">拖拽图片到此处</h3>
+                    <p class="text-gray-400 mb-6">或点击选择文件</p>
+                    <input type="file" id="fileInput" multiple accept="image/*" class="hidden">
+                    <button onclick="document.getElementById('fileInput').click()" class="btn-primary">
+                        选择图片文件
+                    </button>
+                    <p class="text-sm text-gray-500 mt-4">支持 JPG, PNG, GIF, WebP 格式</p>
+                </div>
+                
+                <!-- 图片列表 -->
+                <div id="imageList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8" style="display: none;">
+                    <!-- 动态生成的图片卡片 -->
+                </div>
+                
+                <!-- 处理控制 -->
+                <div id="processControls" class="text-center fade-in" style="display: none;">
+                    <div class="glass-effect rounded-2xl p-8 mb-8">
+                        <h3 class="text-2xl font-semibold text-white mb-6">处理设置</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                            <div>
+                                <label class="block text-gray-300 mb-2">输出质量</label>
+                                <select id="qualitySelect" class="w-full bg-gray-800 text-white rounded-lg px-4 py-2">
+                                    <option value="90">高质量 (90%)</option>
+                                    <option value="80" selected>标准质量 (80%)</option>
+                                    <option value="70">压缩质量 (70%)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-300 mb-2">目标尺寸</label>
+                                <input type="text" value="412x230" readonly class="w-full bg-gray-800 text-white rounded-lg px-4 py-2">
+                            </div>
+                            <div>
+                                <label class="block text-gray-300 mb-2">处理模式</label>
+                                <select id="modeSelect" class="w-full bg-gray-800 text-white rounded-lg px-4 py-2">
+                                    <option value="crop" selected>智能裁切</option>
+                                    <option value="stretch">拉伸填充</option>
+                                    <option value="fit">适应填充</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="processImages()" class="btn-primary text-lg px-8 py-4">
+                            开始批量处理
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 功能说明区域 -->
+    <section id="features" class="py-20">
+        <div class="container mx-auto px-6">
+            <div class="text-center mb-16 fade-in">
+                <h2 class="text-4xl font-bold text-white mb-4">功能特点</h2>
+                <p class="text-gray-300 text-lg">专业的图片处理算法，确保最佳效果</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                <div class="glass-effect rounded-2xl p-8 text-center hover-lift fade-in">
+                    <div class="w-16 h-16 bg-gradient-to-r from-blue-400 to-green-400 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white mb-4">批量处理</h3>
+                    <p class="text-gray-300">同时处理多张图片，提高工作效率</p>
+                </div>
+                
+                <div class="glass-effect rounded-2xl p-8 text-center hover-lift fade-in">
+                    <div class="w-16 h-16 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white mb-4">智能裁切</h3>
+                    <p class="text-gray-300">保持原始比例，智能裁切多余部分</p>
+                </div>
+                
+                <div class="glass-effect rounded-2xl p-8 text-center hover-lift fade-in">
+                    <div class="w-16 h-16 bg-gradient-to-r from-yellow-400 to-orange-400 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white mb-4">高质量输出</h3>
+                    <p class="text-gray-300">最大限度保持图片清晰度和细节</p>
+                </div>
+                
+                <div class="glass-effect rounded-2xl p-8 text-center hover-lift fade-in">
+                    <div class="w-16 h-16 bg-gradient-to-r from-green-400 to-blue-400 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white mb-4">一键下载</h3>
+                    <p class="text-gray-300">处理完成后可批量下载所有图片</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 使用步骤 -->
+    <section class="py-20">
+        <div class="container mx-auto px-6">
+            <div class="max-w-4xl mx-auto">
+                <div class="text-center mb-16 fade-in">
+                    <h2 class="text-4xl font-bold text-white mb-4">使用步骤</h2>
+                    <p class="text-gray-300 text-lg">简单几步，轻松完成图片处理</p>
+                </div>
+                
+                <div class="space-y-8">
+                    <div class="flex items-center space-x-6 fade-in">
+                        <div class="w-12 h-12 bg-gradient-to-r from-blue-400 to-green-400 rounded-full flex items-center justify-center text-white font-bold text-xl">1</div>
+                        <div class="flex-1">
+                            <h3 class="text-xl font-semibold text-white mb-2">上传图片</h3>
+                            <p class="text-gray-300">拖拽或选择需要处理的图片文件，支持批量选择</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-6 fade-in">
+                        <div class="w-12 h-12 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full flex items-center justify-center text-white font-bold text-xl">2</div>
+                        <div class="flex-1">
+                            <h3 class="text-xl font-semibold text-white mb-2">设置参数</h3>
+                            <p class="text-gray-300">选择输出质量和处理模式，预览处理效果</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-6 fade-in">
+                        <div class="w-12 h-12 bg-gradient-to-r from-yellow-400 to-orange-400 rounded-full flex items-center justify-center text-white font-bold text-xl">3</div>
+                        <div class="flex-1">
+                            <h3 class="text-xl font-semibold text-white mb-2">开始处理</h3>
+                            <p class="text-gray-300">点击处理按钮，系统将自动批量处理所有图片</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-6 fade-in">
+                        <div class="w-12 h-12 bg-gradient-to-r from-green-400 to-blue-400 rounded-full flex items-center justify-center text-white font-bold text-xl">4</div>
+                        <div class="flex-1">
+                            <h3 class="text-xl font-semibold text-white mb-2">下载结果</h3>
+                            <p class="text-gray-300">处理完成后，可以单独或批量下载处理后的图片</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 页脚 -->
+    <footer class="py-12 border-t border-gray-800">
+        <div class="container mx-auto px-6 text-center">
+            <div class="flex items-center justify-center space-x-3 mb-4">
+                <div class="w-8 h-8 bg-gradient-to-r from-blue-400 to-green-400 rounded-lg flex items-center justify-center">
+                    <span class="text-white font-bold text-sm">图</span>
+                </div>
+                <span class="text-white font-semibold">图片尺寸批量修改工具</span>
+            </div>
+            <p class="text-gray-400">© 2024 专业图片处理工具. 基于现代Web技术构建，提供高质量图片处理服务.</p>
+        </div>
+    </footer>
+    
+    <script src="main.js"></script>
+</body>
+</html>
